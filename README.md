@@ -38,10 +38,23 @@ membership and update the milestones in `index.html` if appropriate. The game co
 is automatic. There are no visitor-side API calls.
 
 The Anton and Inter webfonts are self-hosted under `assets/fonts` along with their
-licenses. The two illustrated panoramas are original generated studio artwork,
+licenses. The three illustrated panoramas are original generated studio artwork,
 separate from the verified Roblox thumbnails. Ambient sound uses the Web Audio
 API and starts only on request. The footer pause button and system reduced-motion
 setting turn off the animation effects.
+
+## Motion and interactions
+
+The skyline follows native scrolling until the visitor chooses a scene. The scene
+selection lasts for the current page view. The night image has low fetch priority.
+The game preview supports arrow keys, swipe, and shuffle across the filtered set.
+The squishy playground supports dragging, tapping, and keyboard activation.
+Its physics loop sleeps when the mascots settle or leave the viewport. Pausing
+animation or using system reduced motion hides the playground and stops the
+automatic skyline change. Manual scene selection stays available.
+
+Keep the version on the motion module import in sync with the version on the
+script and stylesheet URLs in the HTML when publishing a new design.
 
 ## Publish
 

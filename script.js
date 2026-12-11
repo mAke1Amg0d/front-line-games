@@ -1,3 +1,5 @@
+import { mountMotion, animateLayout, flyCard, swapArtwork } from "./motion.js?v=6";
+
 const $ = selector => document.querySelector(selector);
 const grid = $("[data-games-grid]");
 const cards = [...grid.querySelectorAll("article")];
@@ -31,7 +33,8 @@ for (const card of cards) {
 }
 
 // Enhance the existing links in place, preserving loaded images and tab order.
-function filterCards() {
+function filterCards(skipAnimation = false) {
+  const animate = skipAnimation !== true && canMove() && !library.hidden && animateLayout(cards);
   const query = search.value.trim().toLowerCase();
   let matches = 0;
   for (const card of cards) {
@@ -39,16 +42,18 @@ function filterCards() {
     card.hidden = (activeFilter !== "All" && activeFilter !== card.dataset.category) || !name.includes(query);
     if (!card.hidden) matches++;
   }
+  if (animate) animate();
   count.textContent = String(matches);
+  scheduleScroll();
   $("#result-unit").textContent = matches === 0 ? "games found. Try a different title or genre." : matches === 1 ? "game" : "games";
 }
 
-function selectFilter(category) {
+function selectFilter(category, instant = false) {
   activeFilter = category;
   for (const button of filters.querySelectorAll("button")) {
     button.setAttribute("aria-pressed", String(button.dataset.filter === activeFilter));
   }
-  filterCards();
+  filterCards(instant);
 }
 filters.addEventListener("click", event => {
   const button = event.target.closest("button");
@@ -57,6 +62,7 @@ filters.addEventListener("click", event => {
 search.addEventListener("input", filterCards);
 expand.addEventListener("click", () => {
   const open = library.hidden;
+  const animate = canMove() && animateLayout(cards);
   library.hidden = !open;
   expand.setAttribute("aria-expanded", String(open));
   const label = open ? "Show featured" : "View all games";
@@ -64,8 +70,9 @@ expand.addEventListener("click", () => {
   expand.setAttribute("aria-label", label);
   games.classList.toggle("shelf", !open);
   search.value = "";
-  selectFilter("All");
+  selectFilter("All", true);
   grid.scrollLeft = 0;
+  if (animate) animate();
   updateProgress();
   if (games.getBoundingClientRect().top < header.offsetHeight) games.scrollIntoView();
 });
@@ -90,18 +97,80 @@ $(".next").addEventListener("click", () => step(1));
 grid.addEventListener("scroll", updateProgress, { passive: true });
 
 const dialog = $("dialog");
+let selection;
+let origin;
+let closing = false;
+
+function showGame(card, direction = 0) {
+  const previous = selection;
+  selection = card;
+  const visible = cards.filter(item => !item.hidden);
+  const position = visible.indexOf(card);
+  $(".position").textContent = (position + 1) + " / " + visible.length;
+  for (const button of dialog.querySelectorAll(".detail-nav button,.random")) button.disabled = visible.length < 2;
+  for (const tag of ["small", "h3", "p"]) dialog.querySelector(tag).textContent = card.querySelector(tag).textContent;
+  const art = dialog.querySelector("img");
+  if (direction && canMove()) swapArtwork(dialog, art, previous, direction);
+  art.src = card.querySelector("img").src;
+  dialog.querySelector("a").href = card.querySelector("a").href;
+}
+
+function browse(direction) {
+  if (closing) return;
+  const visible = cards.filter(item => !item.hidden);
+  if (visible.length < 2) return;
+  const next = (visible.indexOf(selection) + direction + visible.length) % visible.length;
+  showGame(visible[next], Math.sign(direction));
+}
+
 grid.addEventListener("click", event => {
   const button = event.target.closest(".details");
   if (!button) return;
-  const card = button.closest("article");
-  for (const tag of ["small", "h3", "p"]) dialog.querySelector(tag).textContent = card.querySelector(tag).textContent;
-  dialog.querySelector("img").src = card.querySelector("img").src;
-  dialog.querySelector("a").href = card.querySelector("a").href;
+  origin = button.closest("article");
+  showGame(origin);
   dialog.showModal();
+  dialog.scrollTop = 0;
+  if (canMove()) flyCard(dialog, origin);
 });
-$(".close").addEventListener("click", () => dialog.close());
+$(".back").addEventListener("click", () => browse(-1));
+$(".forward").addEventListener("click", () => browse(1));
+$(".random").addEventListener("click", () => {
+  const options = cards.filter(item => !item.hidden && item !== selection);
+  if (!closing && options.length) showGame(options[Math.floor(Math.random()*options.length)], 1);
+});
+dialog.addEventListener("keydown", event => {
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    browse(event.key === "ArrowLeft" ? -1 : 1);
+  }
+});
+let swipe;
+dialog.addEventListener("touchstart", event => { swipe = event.touches[0]; }, {passive:true});
+dialog.addEventListener("touchend", event => {
+  if (!swipe) return;
+  const dx = event.changedTouches[0].clientX - swipe.clientX;
+  const dy = event.changedTouches[0].clientY - swipe.clientY;
+  if (Math.abs(dx) > Math.max(48, Math.abs(dy)*1.5)) browse(dx < 0 ? 1 : -1);
+  swipe = null;
+}, {passive:true});
+
+function closeDetails() {
+  if (closing) return;
+  const finish = () => {
+    dialog.close();
+    dialog.classList.remove("closing");
+    closing = false;
+  };
+  const animation = canMove() && flyCard(dialog, selection === origin ? origin : null, true);
+  if (!animation) return finish();
+  closing = true;
+  dialog.classList.add("closing");
+  animation.finished.then(finish, finish);
+}
+$(".close").addEventListener("click", closeDetails);
+dialog.addEventListener("cancel", event => { event.preventDefault(); closeDetails(); });
 dialog.addEventListener("click", event => {
-  if (event.target === dialog) dialog.close();
+  if (event.target === dialog) closeDetails();
 });
 
 function closeMenu(restoreFocus = false) {
@@ -109,6 +178,14 @@ function closeMenu(restoreFocus = false) {
   const wasOpen = menuButton.getAttribute("aria-expanded") === "true";
   menuButton.setAttribute("aria-expanded", "false");
   menuButton.setAttribute("aria-label", "Open navigation");
+  if (wasOpen && canMove() && mobileMenu.animate && mobileMenu.offsetWidth) {
+    mobileMenu.classList.add("leaving");
+    const exit = mobileMenu.animate(
+      [{opacity:1, transform:"none"}, {opacity:0, transform:"translateY(-22px)"}],
+      {duration:190, easing:"ease-out"}
+    );
+    exit.onfinish = exit.oncancel = () => mobileMenu.classList.remove("leaving");
+  }
   mobileMenu.classList.remove("is-open");
   mobileMenu.inert = true;
   document.body.classList.remove("menu-open");
@@ -124,6 +201,8 @@ if (menuButton && mobileMenu) {
     menuButton.setAttribute("aria-expanded", "true");
     menuButton.setAttribute("aria-label", "Close navigation");
     mobileMenu.inert = false;
+    mobileMenu.getAnimations?.().forEach(animation => animation.cancel());
+    mobileMenu.classList.remove("leaving");
     mobileMenu.classList.add("is-open");
     document.body.classList.add("menu-open");
     document.querySelector("main").inert = true;
@@ -164,8 +243,10 @@ if (menuButton && mobileMenu) {
 
 header.querySelector(".brand").addEventListener("click", () => closeMenu());
 const canMove = () => !reducedMotion.matches && !document.body.classList.contains("motion-paused");
+const motion = mountMotion(canMove, scheduleScroll);
 const navLinks = [...header.querySelectorAll("nav a")];
 let scrollScheduled = false;
+let currentSection;
 function updateScrollState() {
   scrollScheduled = false;
   header.classList.toggle("is-scrolled", window.scrollY > 24);
@@ -173,15 +254,18 @@ function updateScrollState() {
   const current = sections.filter(section => section.getBoundingClientRect().top < height * .4).at(-1);
   const bottom = window.scrollY + height >= document.documentElement.scrollHeight - 3;
   const active = bottom ? "community" : current?.id;
-  for (const link of navLinks) {
-    if (link.hash === "#" + active) link.setAttribute("aria-current", "location");
-    else link.removeAttribute("aria-current");
+  if (currentSection !== active) {
+    currentSection = active;
+    for (const link of navLinks) {
+      if (link.hash === "#" + active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
   }
 
   const visible = window.scrollY < hero.offsetHeight;
   hero.classList.toggle("offstage", !visible);
+  motion?.onScroll(visible, active);
   if (!canMove()) return;
-  if (visible) sky.style.setProperty("--drift", Math.round(window.scrollY * .19) + "px");
   const bounds = portrait.getBoundingClientRect();
   if (bounds.bottom > 0 && bounds.top < height) {
     const progress = bounds.bottom / (height + bounds.height);
@@ -196,13 +280,14 @@ function scheduleScroll() {
 window.addEventListener("scroll", scheduleScroll, { passive:true });
 window.addEventListener("resize", () => { updateProgress(); scheduleScroll(); });
 hero.addEventListener("pointermove", event => {
-  if (canMove() && event.pointerType === "mouse") sky.style.setProperty("--pan", 10 * (.5 - event.clientX / window.innerWidth) + "px");
+  if (canMove() && event.pointerType === "mouse") sky.style.setProperty("--pan", Math.min(16,window.innerWidth * .013) * (.5 - event.clientX / window.innerWidth) + "px");
 });
 hero.addEventListener("pointerleave", () => sky.style.removeProperty("--pan"));
 
 function resetMotion() {
   sky.removeAttribute("style");
   portrait.removeAttribute("style");
+  motion?.reset();
   scheduleScroll();
 }
 motionButton.addEventListener("click", () => {

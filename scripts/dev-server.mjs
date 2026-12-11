@@ -31,7 +31,7 @@ const server = createServer(async (request, response) => {
     const assetPath = normalize(pathname).replace(/^([/\\])+/, "");
     const file = join(root, assetPath);
     const withinRoot = relative(root, file);
-    const publicAsset = /^(index\.html|styles\.css|script\.js|games\.js|catalog\.mjs|favicon\.svg|brand-icon\.png|logo-wide\.png|og(?:-studio)?\.png|founder-magzhan\.webp|assets[/\\](?:sunset|rooftop)\.webp|assets[/\\]fonts[/\\](?:inter|anton)\.woff2|assets[/\\]games[/\\][a-z-]+\.(webp|json))$/.test(assetPath);
+    const publicAsset = /^(index\.html|styles\.css|script\.js|motion\.js|games\.js|catalog\.mjs|favicon\.svg|brand-icon\.png|logo-wide\.png|og(?:-studio)?\.png|founder-magzhan\.webp|assets[/\\](?:sunset|midnight|rooftop)\.webp|assets[/\\]fonts[/\\](?:inter|anton)\.woff2|assets[/\\]games[/\\][a-z-]+\.(webp|json))$/.test(assetPath);
     if (!publicAsset || withinRoot.startsWith("..") || isAbsolute(withinRoot)) {
       response.writeHead(403);
       response.end("Forbidden");

@@ -14,6 +14,8 @@ const files = [
   "script.js",
   "catalog.mjs",
   "assets/sunset.webp",
+  "assets/midnight.webp",
+  "motion.js",
   "assets/rooftop.webp",
   "assets/fonts/anton.woff2",
   "assets/fonts/inter.woff2",
@@ -48,7 +50,7 @@ html = html.replace(/content="\d+ Roblox experiences/g, 'content="' + summary.to
 const structuredData = {
   "@context": "https://schema.org",
   "@graph": [
-    { "@type": "Organization", name: "Front Line Games", url: "https://make1amg0d.github.io/front-line-games/", logo: "https://make1amg0d.github.io/front-line-games/brand-icon.png", founder: { "@type": "Person", name: "Magzhan Qydyrbek" } },
+    { "@type": "Organization", name: "Front Line Games", url: "https://make1amg0d.github.io/front-line-games/", logo: "https://make1amg0d.github.io/front-line-games/brand-icon.png", founder: { "@type": "Person", name: "Magzhan Kydyrbek" } },
     { "@type": "ItemList", name: "Front Line Games Roblox experiences", numberOfItems: summary.total, itemListElement: displayOrder(games).map((game, index) => ({ "@type": "ListItem", position: index + 1, name: game.title, url: game.url })) },
   ],
 };

@@ -108,17 +108,20 @@ test("social metadata is absolute and the founder stays separate from official s
   const footer = document.querySelector("footer").innerHTML;
   assert.doesNotMatch(footer, /thisismagzhan|OneManArmySnappy|makesaidadvance/);
   for (const link of ["https://www.instagram.com/frontlinegamesofficial/", "https://www.tiktok.com/@frontlinegames", "https://t.me/frontlinegamesofficial", "https://x.com/FrontLineGamesR", "https://discord.gg/gZH5ahvqGe", "https://www.roblox.com/communities/246804689"]) assert.ok(footer.includes(link));
-  assert.match(document.querySelector("#founder").textContent, /Magzhan Qydyrbek/);
+  assert.match(document.querySelector("#founder").textContent, /Magzhan Kydyrbek/);
   assert.ok(document.querySelector('#founder a[href="https://www.instagram.com/thisismagzhan/"]'));
   assert.ok(document.querySelector('#founder a[href="https://t.me/OneManArmySnappy"]'));
   const structuredData = JSON.parse(document.querySelector("#catalog-metadata").textContent);
+  assert.equal(structuredData["@graph"].find(item => item["@type"] === "Organization").founder.name, "Magzhan Kydyrbek");
+  assert.equal(document.querySelector("#founder img").alt, "Magzhan Kydyrbek");
+  assert.match(document.querySelector("#doctrine p:not(.kicker)").textContent, /Magzhan Kydyrbek/);
   const list = structuredData["@graph"].find(item => item["@type"] === "ItemList");
   assert.equal(list.numberOfItems, games.length);
   assert.deepEqual(list.itemListElement.map(item => item.url), displayOrder().map(game => game.url));
 });
 
 test("the built site serves every local image, module, and stylesheet without missing assets", async () => {
-  const assets = new Set(["/", "/games.js", "/catalog.mjs", "/script.js", "/styles.css", "/og-studio.png", "/brand-icon.png", "/favicon.svg", "/assets/fonts/anton.woff2", "/assets/fonts/inter.woff2", ...[...document.querySelectorAll("img[src]")].map(image => `/${image.getAttribute("src").split("?")[0]}`)]);
+  const assets = new Set(["/", "/games.js", "/catalog.mjs", "/script.js", "/motion.js", "/styles.css", "/og-studio.png", "/brand-icon.png", "/favicon.svg", "/assets/fonts/anton.woff2", "/assets/fonts/inter.woff2", ...[...document.querySelectorAll("img[src]")].map(image => `/${image.getAttribute("src").split("?")[0]}`)]);
   for (const asset of assets) {
     const result = await worker.fetch(new Request(`https://front-line-games.test${asset}`));
     assert.equal(result.status, 200, asset);
@@ -268,4 +271,51 @@ test('the loopback preview serves the Pages path and excludes repository/private
   } finally {
     processHandle.kill();
   }
+});
+test("detail navigation and shuffle stay inside the chosen genre and wrap at the ends", async () => {
+  const { document, window } = await startRuntime();
+  document.querySelector(".expand").click();
+  document.querySelector('[data-filter="Fighting"]').click();
+  const results = [...document.querySelectorAll("article:not([hidden])")];
+  const dialog = document.querySelector("dialog");
+  const title = () => dialog.querySelector("h3").textContent;
+  results[0].querySelector(".details").click();
+  assert.equal(dialog.querySelector(".position").textContent, "1 / 4");
+  dialog.querySelector(".back").click();
+  assert.equal(dialog.querySelector(".position").textContent, "4 / 4");
+  assert.equal(title(), results.at(-1).querySelector("h3").textContent);
+  const event = new window.Event("keydown");
+  event.key = "ArrowRight";
+  dialog.dispatchEvent(event);
+  assert.equal(title(), results[0].querySelector("h3").textContent);
+  const before = title();
+  dialog.querySelector(".random").click();
+  assert.notEqual(title(), before);
+  const selected = results.find(card => card.querySelector("h3").textContent === title());
+  assert.equal(dialog.querySelector("a").href, selected.querySelector("a").href);
+  assert.equal(dialog.querySelector("img").src, selected.querySelector("img").src);
+});
+
+test("single-result previews keep their Roblox destination and disable cycling", async () => {
+  const { document, window } = await startRuntime();
+  document.querySelector(".expand").click();
+  document.querySelector('[data-filter="Merge & ASMR"]').click();
+  document.querySelector("article:not([hidden]) .details").click();
+  const dialog = document.querySelector("dialog");
+  for (const selector of [".forward", ".back", ".random"]) assert.equal(dialog.querySelector(selector).disabled, true);
+  const url = dialog.querySelector("a").href;
+  const next = new window.Event("keydown");
+  next.key = "ArrowRight";
+  dialog.dispatchEvent(next);
+  assert.equal(dialog.querySelector("a").href, url);
+  dialog.dispatchEvent(new window.Event("cancel"));
+  assert.equal(dialog.open, false);
+});
+
+test("the midnight illustration is nonblocking and matches the aspect ratio of the sunset", () => {
+  const [day, night] = document.querySelectorAll(".sky img");
+  assert.equal(day.getAttribute("fetchpriority"), "high");
+  assert.equal(night.getAttribute("fetchpriority"), "low");
+  assert.ok(Math.abs(day.width/day.height - night.width/night.height) < .005);
+  assert.equal(document.querySelector(".scene-switch").getAttribute("aria-pressed"), "false");
 });
