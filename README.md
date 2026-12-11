@@ -1,6 +1,6 @@
 # Front Line Games
 
-Official website for **Front Line Games**, an independent Roblox studio.
+Official website for **Front Line Games**, a Roblox game studio.
 
 [Live website](https://make1amg0d.github.io/front-line-games/) · [Discord](https://discord.gg/gZH5ahvqGe) · [Roblox community](https://www.roblox.com/communities/246804689)
 
@@ -20,16 +20,28 @@ It only serves public site assets; repository configuration and dependency files
 
 ## Add a release
 
-1. Append a unique entry to `games.js`, keeping releases ordered oldest to newest.
+1. Append a unique entry to `games.js`, keeping new releases at the end.
 2. Include the title, category, status, summary, direct Roblox place URL, and accent.
 3. Run `npm run refresh:artwork`. It verifies studio ownership against public Roblox APIs and downloads official WebP thumbnails. No key or browser cookie is needed. Review `assets/games/manifest.json` for provenance.
 4. Run `npm test`. Review desktop, tablet, and mobile layouts. Update the catalog fixture when intentionally adding a new game.
 5. Commit the catalog, generated `index.html`, thumbnail files, and manifest together.
 
-The build generates the game cards, filter counts, category totals, next sector,
-hero selection, and sharing descriptions from one catalog. The newest release
-leads the hero. The generated HTML includes every game for search engines and
-players without JavaScript; JavaScript enhances filtering and navigation.
+The build generates game cards, filter counts, sharing descriptions and structured data
+from the catalog. The first four games are picked in `displayOrder` in `catalog.mjs`.
+The remaining cards follow in reverse catalog order. All play links are available
+without JavaScript. Search, game details and the carousel enhance those same cards.
+
+The homepage uses rounded milestones from public Roblox data. As of December 12,
+2026 the 17 public experiences had over 1.8 million total visits and the group had
+over 53,000 members. Before a release, check the group's public games and group
+membership and update the milestones in `index.html` if appropriate. The game count
+is automatic. There are no visitor-side API calls.
+
+The Anton and Inter webfonts are self-hosted under `assets/fonts` along with their
+licenses. The two illustrated panoramas are original generated studio artwork,
+separate from the verified Roblox thumbnails. Ambient sound uses the Web Audio
+API and starts only on request. The footer pause button and system reduced-motion
+setting turn off the animation effects.
 
 ## Publish
 
@@ -43,7 +55,7 @@ generated catalog. `npm test` does not call external services.
 
 ## Release checks
 
-- Verify all game links, local artwork, counts, metadata, and status labels.
+- Verify all game links, local artwork, counts, milestones and metadata.
 - Check keyboard navigation, mobile menu, all filters, and Pause animations.
 - Check reduced motion and loading with JavaScript disabled.
 - Keep founder accounts in the Founder section and studio accounts in Studio links.

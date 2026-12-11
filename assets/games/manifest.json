@@ -1,5 +1,5 @@
 {
-  "verifiedAt": "2026-10-29T11:54:18.530Z",
+  "verifiedAt": "2026-12-11T20:55:44.967Z",
   "games": [
     {
       "id": "tap-for-zombies",
@@ -19,7 +19,7 @@
       "universeId": 10226274885,
       "robloxTitle": "Color For Brainrots",
       "creator": "Front Line Games.",
-      "source": "https://tr.rbxcdn.com/180DAY-37d3632b64894d67c42763eeca558718/768/432/Image/Webp/noFilter",
+      "source": "https://tr.rbxcdn.com/180DAY-c9c9e5f8b27bdd37b002a0355b78f1f5/768/432/Image/Webp/noFilter",
       "image": "assets/games/color-for-brainrots.webp",
       "width": 768,
       "height": 432,
@@ -152,11 +152,58 @@
       "robloxTitle": "+1 Fart Destruction",
       "creator": "Front Line Games.",
       "source": "https://tr.rbxcdn.com/180DAY-152e35b180cd945c6aac453d13e2f11e/768/432/Image/Webp/noFilter",
-      "image": "assets/games/fart-destruction-thumbnail.webp",
+      "image": "assets/games/fart-destruction.webp",
       "width": 768,
       "height": 432,
-      "kind": "thumbnail",
-      "verifiedAt": "2026-10-29T13:27:32.946Z"
+      "kind": "thumbnail"
+    },
+    {
+      "id": "fight-for-aura",
+      "placeId": "131195661378557",
+      "universeId": 10620608154,
+      "robloxTitle": "Fight For Aura",
+      "creator": "Front Line Games.",
+      "source": "https://tr.rbxcdn.com/180DAY-93ae15d7be7a76cb0316b5d6e61b116b/768/432/Image/Webp/noFilter",
+      "image": "assets/games/fight-for-aura.webp",
+      "width": 768,
+      "height": 432,
+      "kind": "thumbnail"
+    },
+    {
+      "id": "fight-for-slimes",
+      "placeId": "129989199242755",
+      "universeId": 10764420374,
+      "robloxTitle": "Fight For Slimes",
+      "creator": "Front Line Games.",
+      "source": "https://tr.rbxcdn.com/180DAY-056cfaa4a1759dfd69fe5ae409814d9a/768/432/Image/Webp/noFilter",
+      "image": "assets/games/fight-for-slimes.webp",
+      "width": 768,
+      "height": 432,
+      "kind": "thumbnail"
+    },
+    {
+      "id": "fight-for-lucky-blocks",
+      "placeId": "96243934349532",
+      "universeId": 10764494402,
+      "robloxTitle": "Fight For Lucky Blocks",
+      "creator": "Front Line Games.",
+      "source": "https://tr.rbxcdn.com/180DAY-1d74b0ac345e6588034fece2c108764d/768/432/Image/Webp/noFilter",
+      "image": "assets/games/fight-for-lucky-blocks.webp",
+      "width": 768,
+      "height": 432,
+      "kind": "thumbnail"
+    },
+    {
+      "id": "fight-for-squishies",
+      "placeId": "135676329010950",
+      "universeId": 10764527979,
+      "robloxTitle": "Fight For Squishies",
+      "creator": "Front Line Games.",
+      "source": "https://tr.rbxcdn.com/180DAY-265c9296a8ee4ffa175d013c1ebac4e5/768/432/Image/Webp/noFilter",
+      "image": "assets/games/fight-for-squishies.webp",
+      "width": 768,
+      "height": 432,
+      "kind": "thumbnail"
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { mkdir, readFile, readdir, rm, writeFile, copyFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { games } from "../games.js";
-import { renderGameCards, renderFilters, renderHeroCards, summarizeCatalog } from "../catalog.mjs";
+import { renderGameCards, renderFilters, displayOrder, summarizeCatalog } from "../catalog.mjs";
 
 const root = process.cwd();
 const out = join(root, "dist");
@@ -13,6 +13,10 @@ const files = [
   "games.js",
   "script.js",
   "catalog.mjs",
+  "assets/sunset.webp",
+  "assets/rooftop.webp",
+  "assets/fonts/anton.woff2",
+  "assets/fonts/inter.woff2",
   "favicon.svg",
   "brand-icon.png",
   "founder-magzhan.webp",
@@ -26,6 +30,7 @@ const contentTypes = {
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".woff2": "font/woff2",
   ".webp": "image/webp",
 };
 
@@ -33,25 +38,18 @@ const contentTypes = {
 // directly, so crawlers and players without JavaScript get the full catalog.
 const summary = summarizeCatalog(games);
 let html = await readFile(join(root, "index.html"), "utf8");
-for (const [section, markup] of Object.entries({ hero: renderHeroCards(games), filters: renderFilters(games), games: renderGameCards(games) })) {
+for (const [section, markup] of Object.entries({ filters: renderFilters(games), games: renderGameCards(games) })) {
   const pattern = new RegExp(`<!-- catalog:${section}:start -->[\\s\\S]*?<!-- catalog:${section}:end -->`);
   if (!pattern.test(html)) throw new Error(`Missing catalog template marker: ${section}`);
   html = html.replace(pattern, `<!-- catalog:${section}:start -->${markup}\n<!-- catalog:${section}:end -->`);
 }
-for (const [attribute, value] of Object.entries({
-  "data-signal-count": `${summary.total}/${summary.total}`,
-  "data-total-games": String(summary.total).padStart(2, "0"),
-  "data-game-count": String(summary.total).padStart(2, "0"),
-  "data-total-categories": String(summary.categories.length).padStart(2, "0"),
-  "data-next-sector": `${summary.nextSector}+`,
-  "data-catalog-intro": `${summary.total} worlds, ${summary.categories.length} kinds of chaos.`,
-})) html = html.replace(new RegExp(`(${attribute}>)[^<]*`, "g"), `$1${value}`);
-html = html.replace(/content="\d+ Roblox experiences\. One front line\. Pick a sector and play\."/g, `content="${summary.total} Roblox experiences. One front line. Pick a sector and play."`);
+html = html.replace(/(data-(?:total-games|game-count)>)[^<]*/g, (_, prefix) => prefix + summary.total);
+html = html.replace(/content="\d+ Roblox experiences/g, 'content="' + summary.total + ' Roblox experiences');
 const structuredData = {
   "@context": "https://schema.org",
   "@graph": [
     { "@type": "Organization", name: "Front Line Games", url: "https://make1amg0d.github.io/front-line-games/", logo: "https://make1amg0d.github.io/front-line-games/brand-icon.png", founder: { "@type": "Person", name: "Magzhan Qydyrbek" } },
-    { "@type": "ItemList", name: "Front Line Games Roblox experiences", numberOfItems: summary.total, itemListElement: games.map((game, index) => ({ "@type": "ListItem", position: index + 1, name: game.title, url: game.url })) },
+    { "@type": "ItemList", name: "Front Line Games Roblox experiences", numberOfItems: summary.total, itemListElement: displayOrder(games).map((game, index) => ({ "@type": "ListItem", position: index + 1, name: game.title, url: game.url })) },
   ],
 };
 html = html.replace(/(<script type="application\/ld\+json" id="catalog-metadata">)[\s\S]*?(<\/script>)/, `$1${JSON.stringify(structuredData).replaceAll("<", "\\u003c")}$2`);

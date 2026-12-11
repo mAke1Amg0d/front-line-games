@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { parseHTML } from "linkedom";
 import { games } from "../games.js";
-import { summarizeCatalog, selectHeroGames, renderGameCards, renderFilters } from "../catalog.mjs";
+import { summarizeCatalog, displayOrder, renderGameCards, renderFilters } from "../catalog.mjs";
 
 const root = new URL("../", import.meta.url);
 const html = await readFile(new URL("index.html", root), "utf8");
@@ -12,12 +12,12 @@ const manifest = JSON.parse(await readFile(new URL("assets/games/manifest.json",
 const { document } = parseHTML(html);
 const worker = (await import("../dist/server/index.js")).default;
 
-const placeIDs = ["98802908280535", "121890043855540", "113233262464001", "127946545657126", "72750913541724", "77168343527069", "103734458564998", "99354010363168", "139201277626845", "119248750585731", "101268290061141", "116576867673805", "86796403587009"];
+const placeIDs = ["98802908280535", "121890043855540", "113233262464001", "127946545657126", "72750913541724", "77168343527069", "103734458564998", "99354010363168", "139201277626845", "119248750585731", "101268290061141", "116576867673805", "86796403587009", "131195661378557", "129989199242755", "96243934349532", "135676329010950"];
 
-test("the verified catalog contains each of the thirteen studio experiences exactly once", async () => {
-  assert.equal(games.length, 13);
-  assert.equal(new Set(games.map(game => game.id)).size, 13);
-  assert.equal(new Set(games.map(game => game.universeId)).size, 13);
+test("the verified catalog contains each of the seventeen studio experiences exactly once", async () => {
+  assert.equal(games.length, 17);
+  assert.equal(new Set(games.map(game => game.id)).size, 17);
+  assert.equal(new Set(games.map(game => game.universeId)).size, 17);
   assert.deepEqual(games.map(game => new URL(game.url).pathname.split("/")[2]), placeIDs);
   for (const game of games) {
     assert.ok(game.title && game.category && game.description && game.status);
@@ -32,51 +32,45 @@ test("the verified catalog contains each of the thirteen studio experiences exac
     assert.equal(image.toString("ascii", 8, 12), "WEBP");
     assert.ok(image.length > 1000 && image.length < 150000);
   }
-  assert.equal(games.at(-1).title, "+1 Fart Destruction");
-  assert.equal(games.at(-1).universeId, 10773345907);
-  assert.equal(games.at(-1).status, "New");
+  assert.equal(games.at(-1).title, "Fight For Squishies");
+  assert.equal(games.at(-1).universeId, 10764527979);
 });
 
 test("category counts and all static page totals match the catalog without JavaScript", () => {
   const summary = summarizeCatalog();
-  assert.deepEqual(summary.counts, { "Tap & Color": 2, "Tower Defense": 4, "Clean Up": 2, "Jumping": 2, "Merge & ASMR": 1, "Destruction": 2 });
+  assert.deepEqual(summary.counts, { "Tap & Color": 2, "Tower Defense": 4, "Clean Up": 2, "Jumping": 2, "Merge & ASMR": 1, "Destruction": 2, "Fighting": 4 });
   assert.equal(document.querySelectorAll("[data-game-id]").length, summary.total);
-  assert.equal(document.querySelector("[data-game-count]").textContent, "13");
-  assert.equal(document.querySelector("[data-total-games]").textContent, "13");
-  assert.equal(document.querySelector("[data-total-categories]").textContent, "06");
-  assert.equal(document.querySelector("[data-next-sector]").textContent, "14+");
-  assert.equal(document.querySelector("[data-signal-count]").textContent, "13/13");
-  assert.equal(document.querySelector("[data-catalog-intro]").textContent, "13 worlds, 6 kinds of chaos.");
+  assert.equal(document.querySelector("[data-game-count]").textContent, "17");
+  assert.equal(document.querySelector("[data-total-games]").textContent, "17");
+  assert.equal(document.querySelectorAll("[data-filter]").length, summary.categories.length + 1);
+  assert.deepEqual([...document.querySelectorAll("[data-game-id]")].map(card => card.dataset.gameId), displayOrder().map(game => game.id));
   for (const category of summary.categories) {
     const { document: filtered } = parseHTML(renderGameCards(games, category));
     assert.equal(filtered.querySelectorAll("article").length, summary.counts[category]);
     filtered.querySelectorAll("article").forEach(card => {
       assert.equal(card.dataset.category, category);
-      const sector = games.findIndex(game => game.id === card.dataset.gameId) + 1;
-      assert.ok(card.textContent.includes(`Sector ${String(sector).padStart(2, "0")}`));
+      const game = games.find(game => game.id === card.dataset.gameId);
+      assert.equal(card.querySelector("h3").textContent, game.title);
     });
   }
 });
 
-test("new releases automatically update summaries, categories, numbering, and hero selections", () => {
+test("new releases automatically update summaries and categories while keeping the featured titles first", () => {
   const future = { ...games.at(-1), id: "future-game", title: "A <new> & playful world", category: "Exploration", universeId: 999, artworkPending: false };
   const catalog = [...games, future];
   const summary = summarizeCatalog(catalog);
-  assert.equal(summary.total, 14);
-  assert.equal(summary.nextSector, 15);
-  assert.equal(summary.categories.length, 7);
+  assert.equal(summary.total, 18);
+  assert.equal(summary.categories.length, 8);
   assert.equal(summary.counts.Exploration, 1);
-  const picks = selectHeroGames(catalog);
-  assert.equal(picks[0], future);
-  assert.equal(picks.length, 5);
-  assert.equal(new Set(picks).size, 5);
-  assert.equal(new Set(picks.map(game => game.category)).size, 5);
+  const picks = displayOrder(catalog);
+  assert.equal(picks[0].id, "merge-squishy-balls");
+  assert.equal(picks[4], future);
+  assert.equal(new Set(picks).size, catalog.length);
   assert.match(renderFilters(catalog), /Exploration/);
-  assert.match(renderGameCards(catalog, "Exploration"), /Sector 14/);
   assert.match(renderGameCards(catalog), /A &lt;new&gt; &amp; playful world/);
-  assert.deepEqual(selectHeroGames([]), []);
-  assert.equal(selectHeroGames([future]).length, 1);
-  assert.ok(selectHeroGames(games).every(game => !game.artworkPending));
+  assert.deepEqual(displayOrder([]), []);
+  assert.equal(displayOrder([future]).length, 1);
+  assert.ok(displayOrder(games).every(game => !game.artworkPending));
 });
 
 test("every navigation target exists and every game card links directly to its matching experience", () => {
@@ -91,16 +85,13 @@ test("every navigation target exists and every game card links directly to its m
   assert.ok(document.querySelector(".skip-link"));
   assert.equal(document.querySelectorAll("h1").length, 1);
   assert.equal(document.querySelector("html").lang, "en");
-  document.querySelectorAll(".hero-game-card figcaption").forEach(caption => assert.equal(caption.parentElement.tagName, "FIGURE"));
+  assert.ok(document.querySelector("dialog [id=detail-title]"));
 });
 
-test("the ticker has equal sequences, exact loop distance, and a user pause control", () => {
-  const sequences = [...document.querySelectorAll(".signal-sequence")];
-  assert.equal(sequences.length, 2);
-  assert.equal(sequences[0].innerHTML.replace(/\s+/g, " "), sequences[1].innerHTML.replace(/\s+/g, " "));
-  assert.match(styles, /translate3d\(-50%, 0, 0\)/);
+test("scroll effects support reduced motion and visitors can pause animations", () => {
+  assert.match(styles, /animation-timeline:view/);
   assert.ok(document.querySelector("[data-motion-button]"));
-  assert.match(styles, /animation-play-state: paused !important/);
+  assert.match(styles, /motion-paused [^{}]+\{ animation:none !important/);
   assert.match(styles, /prefers-reduced-motion: reduce/);
 });
 
@@ -108,7 +99,7 @@ test("social metadata is absolute and the founder stays separate from official s
   assert.equal(document.querySelector('link[rel="canonical"]').href, "https://make1amg0d.github.io/front-line-games/");
   for (const attribute of ["og:description", "twitter:description"]) {
     const meta = document.querySelector(`meta[property="${attribute}"],meta[name="${attribute}"]`);
-    assert.match(meta.content, /^13 Roblox experiences/);
+    assert.match(meta.content, /^17 Roblox experiences/);
   }
   for (const attribute of ["og:image", "twitter:image"]) {
     const meta = document.querySelector(`meta[property="${attribute}"],meta[name="${attribute}"]`);
@@ -123,16 +114,17 @@ test("social metadata is absolute and the founder stays separate from official s
   const structuredData = JSON.parse(document.querySelector("#catalog-metadata").textContent);
   const list = structuredData["@graph"].find(item => item["@type"] === "ItemList");
   assert.equal(list.numberOfItems, games.length);
-  assert.deepEqual(list.itemListElement.map(item => item.url), games.map(game => game.url));
+  assert.deepEqual(list.itemListElement.map(item => item.url), displayOrder().map(game => game.url));
 });
 
 test("the built site serves every local image, module, and stylesheet without missing assets", async () => {
-  const assets = new Set(["/", "/games.js", "/catalog.mjs", "/script.js", "/styles.css", "/og-studio.png", "/brand-icon.png", "/favicon.svg", ...[...document.querySelectorAll("img")].map(image => `/${image.getAttribute("src").split("?")[0]}`)]);
+  const assets = new Set(["/", "/games.js", "/catalog.mjs", "/script.js", "/styles.css", "/og-studio.png", "/brand-icon.png", "/favicon.svg", "/assets/fonts/anton.woff2", "/assets/fonts/inter.woff2", ...[...document.querySelectorAll("img[src]")].map(image => `/${image.getAttribute("src").split("?")[0]}`)]);
   for (const asset of assets) {
     const result = await worker.fetch(new Request(`https://front-line-games.test${asset}`));
     assert.equal(result.status, 200, asset);
     assert.ok((await result.arrayBuffer()).byteLength > 0, asset);
     if (/\.m?js$/.test(asset)) assert.match(result.headers.get("content-type"), /^text\/javascript/);
+    if (/\.woff2$/.test(asset)) assert.equal(result.headers.get("content-type"), "font/woff2");
     if (/\.webp$/.test(asset)) assert.equal(result.headers.get("content-type"), "image/webp");
   }
   assert.equal((await worker.fetch(new Request("https://front-line-games.test/not-found"))).status, 404);
@@ -147,11 +139,14 @@ async function startRuntime() {
   const windowMock = {
     matchMedia(query) { if (!media.has(query)) media.set(query, { matches: false, addEventListener(_, listener) { this.listener = listener; } }); return media.get(query); },
     location: { origin: "https://make1amg0d.github.io" },
-    scrollY: 0,
+    scrollY: 0, innerHeight: 900,
     setInterval() {},
     requestAnimationFrame(callback) { callback(); },
     addEventListener() {},
   };
+  const dialog = environment.document.querySelector("dialog");
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = () => { dialog.open = false; };
   globalThis.window = windowMock;
   globalThis.document = environment.document;
   await import(`../script.js?test=${Math.random()}`);
@@ -160,17 +155,50 @@ async function startRuntime() {
 
 test("filter controls update cards, counts, and pressed states for every category", async () => {
   const { document, window } = await startRuntime();
+  document.querySelector(".expand").click();
+  assert.equal(document.querySelector("#library").hidden, false);
   for (const button of document.querySelectorAll("[data-filter]")) {
     button.dispatchEvent(new window.Event("click", { bubbles: true }));
     const category = button.dataset.filter;
     const expected = category === "All" ? games.length : summarizeCatalog().counts[category];
-    assert.equal(document.querySelectorAll("[data-game-id]").length, expected, category);
+    assert.equal(document.querySelectorAll("[data-game-id]:not([hidden])").length, expected, category);
     assert.equal(Number(document.querySelector("[data-game-count]").textContent), expected);
     assert.equal(document.querySelectorAll('[data-filter][aria-pressed="true"]').length, 1);
     assert.equal(button.getAttribute("aria-pressed"), "true");
   }
   document.querySelector('[data-filter="All"]').click();
-  assert.equal(document.querySelectorAll("[data-game-id]").length, 13);
+  assert.equal(document.querySelectorAll("[data-game-id]:not([hidden])").length, 17);
+});
+
+test("search and filters combine and closing the library clears both", async () => {
+  const { document, window } = await startRuntime();
+  document.querySelector(".expand").click();
+  const input = document.querySelector("#search");
+  input.value = "  auRa ";
+  input.dispatchEvent(new window.Event("input"));
+  assert.equal(document.querySelector("[data-game-count]").textContent, "1");
+  document.querySelector('[data-filter="Jumping"]').click();
+  assert.equal(document.querySelector("[data-game-count]").textContent, "0");
+  document.querySelector(".expand").click();
+  assert.equal(input.value, "");
+  assert.equal(document.querySelectorAll("article[hidden]").length, 0);
+  assert.ok(document.querySelector("#games").classList.contains("shelf"));
+});
+
+test("each details button opens the right game, image, description and play link", async () => {
+  const { document } = await startRuntime();
+  const dialog = document.querySelector("dialog");
+  for (const card of document.querySelectorAll("article")) {
+    const game = games.find(game => game.id === card.dataset.gameId);
+    card.querySelector(".details").click();
+    assert.ok(dialog.open);
+    assert.equal(dialog.querySelector("h3").textContent, game.title);
+    assert.equal(dialog.querySelector("p").textContent, game.description);
+    assert.equal(dialog.querySelector("img").src, game.image);
+    assert.equal(dialog.querySelector("a").href, game.url);
+    dialog.querySelector(".close").click();
+    assert.equal(dialog.open, false);
+  }
 });
 
 test("the mobile menu isolates background content and closes with Escape or desktop resize", async () => {
