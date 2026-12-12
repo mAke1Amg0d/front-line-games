@@ -1,5 +1,6 @@
-import { mkdir, readFile, readdir, rm, writeFile, copyFile } from "node:fs/promises";
-import { basename, dirname, extname, join } from "node:path";
+import { files, optionalFiles, contentTypes } from "./public-assets.mjs";
+import { mkdir, readFile, rm, writeFile, copyFile } from "node:fs/promises";
+import { dirname, extname, join } from "node:path";
 import { games } from "../games.js";
 import { renderGameCards, renderFilters, displayOrder, summarizeCatalog } from "../catalog.mjs";
 
@@ -7,34 +8,6 @@ const root = process.cwd();
 const out = join(root, "dist");
 const client = join(out, "client");
 const server = join(out, "server");
-const files = [
-  "index.html",
-  "styles.css",
-  "games.js",
-  "script.js",
-  "catalog.mjs",
-  "assets/sunset.webp",
-  "assets/midnight.webp",
-  "motion.js",
-  "assets/rooftop.webp",
-  "assets/fonts/anton.woff2",
-  "assets/fonts/inter.woff2",
-  "favicon.svg",
-  "brand-icon.png",
-  "founder-magzhan.webp",
-];
-const optionalFiles = ["og.png", "og-studio.png", "logo-wide.png"];
-const contentTypes = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".woff2": "font/woff2",
-  ".webp": "image/webp",
-};
 
 // Commit this generated HTML alongside games.js. GitHub Pages serves the root
 // directly, so crawlers and players without JavaScript get the full catalog.
@@ -56,10 +29,6 @@ const structuredData = {
 };
 html = html.replace(/(<script type="application\/ld\+json" id="catalog-metadata">)[\s\S]*?(<\/script>)/, `$1${JSON.stringify(structuredData).replaceAll("<", "\\u003c")}$2`);
 await writeFile(join(root, "index.html"), html.replace(/[ \t]+$/gm, ""));
-
-for (const file of await readdir(join(root, "assets/games"))) {
-  if (/\.(webp|json)$/.test(file)) files.push(`assets/games/${file}`);
-}
 
 await rm(out, { recursive: true, force: true });
 await mkdir(client, { recursive: true });

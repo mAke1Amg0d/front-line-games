@@ -11,9 +11,11 @@
     "build": "node scripts/build.mjs",
     "start": "node scripts/dev-server.mjs",
     "test": "node scripts/build.mjs && node --test tests/site.test.mjs",
-    "refresh:artwork": "node scripts/refresh-artwork.mjs"
+    "resize:artwork": "node scripts/resize-artwork.mjs",
+    "refresh:artwork": "node scripts/refresh-artwork.mjs && npm run resize:artwork"
   },
   "devDependencies": {
-    "linkedom": "^0.18.12"
+    "linkedom": "^0.18.12",
+    "sharp": "^0.35.6"
   }
 }

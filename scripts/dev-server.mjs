@@ -1,22 +1,11 @@
+import { files, optionalFiles, contentTypes } from "./public-assets.mjs";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, relative, isAbsolute } from "node:path";
 
 const root = process.cwd();
 const port = Number(process.env.PORT || 4173);
-const contentTypes = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".woff2": "font/woff2",
-  ".webp": "image/webp",
-};
+const allowed = new Set([...files, ...optionalFiles]);
 
 const server = createServer(async (request, response) => {
   try {
@@ -31,7 +20,7 @@ const server = createServer(async (request, response) => {
     const assetPath = normalize(pathname).replace(/^([/\\])+/, "");
     const file = join(root, assetPath);
     const withinRoot = relative(root, file);
-    const publicAsset = /^(index\.html|styles\.css|script\.js|motion\.js|games\.js|catalog\.mjs|favicon\.svg|brand-icon\.png|logo-wide\.png|og(?:-studio)?\.png|founder-magzhan\.webp|assets[/\\](?:sunset|midnight|rooftop)\.webp|assets[/\\]fonts[/\\](?:inter|anton)\.woff2|assets[/\\]games[/\\][a-z-]+\.(webp|json))$/.test(assetPath);
+    const publicAsset = allowed.has(assetPath.replaceAll("\\", "/"));
     if (!publicAsset || withinRoot.startsWith("..") || isAbsolute(withinRoot)) {
       response.writeHead(403);
       response.end("Forbidden");

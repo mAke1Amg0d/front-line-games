@@ -22,14 +22,14 @@ export function displayOrder(catalog = games) {
 
 export function renderGameCards(catalog = games, filter = "All") {
   return displayOrder(catalog).filter(game => filter === "All" || game.category === filter).map(game => `
-    <article class="game-card" data-category="${escapeHTML(game.category)}" data-game-id="${escapeHTML(game.id)}">
+    <article class="card game-card" data-category="${escapeHTML(game.category)}" data-game-id="${escapeHTML(game.id)}">
       <a href="${escapeHTML(game.url)}" target="_blank" rel="noopener noreferrer" class="game-media" aria-label="Play ${escapeHTML(game.title)} on Roblox (opens in a new tab)">
-        <img src="${escapeHTML(game.image)}" alt="${escapeHTML(game.title)} Roblox thumbnail" width="${game.imageWidth}" height="${game.imageHeight}" loading="lazy" decoding="async">
+        <img src="${escapeHTML(game.image)}" srcset="assets/compact/${escapeHTML(game.id)}.webp 480w, ${escapeHTML(game.image)} ${game.imageWidth}w" sizes="(max-width: 640px) 90vw, (max-width: 1023px) 44vw, 22vw" alt="${escapeHTML(game.title)} Roblox thumbnail" width="${game.imageWidth}" height="${game.imageHeight}" loading="lazy" decoding="async">
         <span class="play-disc"><svg aria-hidden="true"><use href="#play"/></svg></span>
       </a>
       <div class="card-copy">
         <div><small>${escapeHTML(game.category)}</small><h3>${escapeHTML(game.title)}</h3></div>
-        <button class="circle details" aria-label="About ${escapeHTML(game.title)}" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#plus"/></svg></button>
+        <button class="circle details" aria-label="About ${escapeHTML(game.title)}" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#info"/></svg></button>
       </div>
       <p class="description">${escapeHTML(game.description)}</p>
     </article>`).join("\n");

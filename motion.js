@@ -35,7 +35,7 @@ export function flyCard(dialog, origin, exit = false) {
   const rect = dialog.getBoundingClientRect();
   const from = origin?.querySelector(".game-media").getBoundingClientRect();
   let frame = { transform:"translateY(32px) scale(.93)", opacity:0 };
-  if (from && from.bottom > 0 && from.top < window.innerHeight) {
+  if (from?.width && from.bottom > 0 && from.top < window.innerHeight) {
     const x = from.left - rect.left;
     const y = from.top - rect.top;
     const scale = from.width / rect.width;
@@ -69,147 +69,29 @@ export function swapArtwork(dialog, image, previous, direction) {
   ], {duration:370,easing:ease});
 }
 
-// The skyline, its diagonal seam and the foreground move on a common clock.
-function skyline(canMove) {
-  const sky = $(".sky");
+// Keep manual scene selection independent of animation and scroll position.
+function mountScene() {
   const image = $(".midnight img");
   const button = $(".scene-switch");
-  let ready = false, pinned = null, target = 0, phase = 0, frame = 0, then = 0;
-  const sceneReady = () => {
-    if (!image.naturalWidth) return;
-    button.hidden = false;
-    ready = true;
-    approach();
-  };
-  if (image.complete) sceneReady();
-  else image.addEventListener("load", sceneReady, {once:true});
-
-  function paint() {
-    sky.style.setProperty("--cut", (112 - phase * 124).toFixed(3) + "%");
-    const dark = phase > .64;
-    if (dark !== document.body.classList.contains("night")) document.body.classList.toggle("night", dark);
-  }
-  function tick(now) {
-    const dt = Math.min(60, now - then);
-    then = now;
-    phase += (target - phase) * (1 - Math.exp(-dt / (pinned === null ? 75 : 145)));
-    if (Math.abs(target - phase) < .001) phase = target;
-    paint();
-    frame = phase === target ? 0 : requestAnimationFrame(tick);
-  }
-  function approach() {
-    if (!ready) return;
-    const next = target >= .5;
-    if (String(next) !== button.getAttribute("aria-pressed")) {
-      button.setAttribute("aria-pressed", String(next));
-      button.querySelector("b").textContent = next ? "Sunset" : "Night view";
-      button.querySelector("use").setAttribute("href", next ? "#sun" : "#moon");
-      button.title = next ? "Show sunset" : "Show midnight";
-    }
-    if (!canMove()) {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      phase = target;
-      paint();
-    } else if (!frame && phase !== target) {
-      then = performance.now();
-      frame = requestAnimationFrame(tick);
-    }
-  }
+  const ready = () => { button.hidden = !image.naturalWidth; };
+  if (image.complete) ready();
+  else image.addEventListener("load", ready, {once:true});
   button.addEventListener("click", () => {
-    pinned = target >= .5 ? 0 : 1;
-    target = pinned;
-    approach();
+    const dark = document.body.classList.toggle("night");
+    button.setAttribute("aria-pressed", String(dark));
+    button.querySelector("b").textContent = dark ? "Day view" : "Night view";
+    button.querySelector("use").setAttribute("href", dark ? "#sun" : "#moon");
+    button.title = dark ? "Show day sky" : "Show night sky";
   });
-  return visible => {
-    const progress = window.scrollY / Math.max(1, Math.min(window.innerHeight, sky.offsetHeight));
-    target = pinned ?? (canMove() ? clamp((progress - .035) / .43) : 0);
-    if (visible && canMove()) {
-      sky.style.setProperty("--drift", Math.round(window.scrollY * .22) + "px");
-      sky.style.setProperty("--zoom", 1.018 + .085 * clamp(progress));
-    }
-    approach();
-  };
 }
 
-function tiltCards(canMove) {
-  for (const card of document.querySelectorAll(".game-media")) {
-    let frame, point;
-    card.addEventListener("pointermove", event => {
-      if (event.pointerType !== "mouse" || !canMove()) return;
-      point = event;
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = null;
-        const rect = card.getBoundingClientRect();
-        const x = clamp((point.clientX - rect.left)/rect.width);
-        const y = clamp((point.clientY - rect.top)/rect.height);
-        card.style.setProperty("--tilt", `perspective(950px) rotateX(${(0.5-y)*9}deg) rotateY(${(x-.5)*10}deg) scale(.985)`);
-        card.style.setProperty("--light", `${x*100}% ${y*100}%`);
-      });
-    });
-    card.addEventListener("pointerleave", () => {
-      cancelAnimationFrame(frame);
-      frame = null;
-      card.removeAttribute("style");
-    });
-  }
-}
-
-function rollStats() {
-  for (const number of document.querySelectorAll(".hero-foot dd")) {
-    const label = number.textContent;
-    number.setAttribute("aria-label", label);
-    const digits = document.createElement("span");
-    digits.setAttribute("aria-hidden","true");
-    digits.className = "digits";
-    number.replaceChildren(digits);
-    for (const ch of label) {
-      if (!/\d/.test(ch)) {
-        const unit = document.createElement(ch === "+" ? "em" : "span");
-        unit.textContent = ch;
-        digits.append(unit);
-        continue;
-      }
-      const frame = document.createElement("span");
-      frame.className = "wheel";
-      const strip = document.createElement("span");
-      strip.textContent = ch;
-      strip.dataset.roll = Array.from({length:6},(_,i)=>(Number(ch)+i+4)%10).join("\n");
-      frame.append(strip);
-      digits.append(frame);
-    }
-  }
-}
-
-export function mountMotion(canMove, scheduleScroll) {
+export function mountMotion(canMove) {
+  mountScene();
   if (!capable() || !("ResizeObserver" in window)) return;
-  const updateScene = skyline(canMove);
-  tiltCards(canMove);
-  rollStats();
   const play = playground(canMove);
   const skyShow = sparks(canMove);
-  const bar = $("header");
-  const nav = $(".main-nav");
-  let marker = "";
-  function onScroll(visible, active) {
-    updateScene(visible);
-    play.scroll();
-    const length = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    bar.style.setProperty("--read", clamp(window.scrollY / length));
-    const key = active + ":" + window.innerWidth;
-    if (marker === key) return;
-    const current = nav.querySelector("a[aria-current]");
-    if (current && current.offsetWidth) {
-      nav.style.setProperty("--left", (current.offsetLeft + current.offsetWidth*.1) + "px");
-      nav.style.setProperty("--width", current.offsetWidth*.8 + "px");
-      nav.classList.add("tracked");
-      marker = key;
-    }
-  }
-  document.fonts?.ready.then(() => { marker = ""; scheduleScroll(); });
   return {
-    onScroll,
+    onScroll: play.scroll,
     reset() {
       if (!canMove()) {
         for (const animation of document.getAnimations()) {
@@ -221,12 +103,13 @@ export function mountMotion(canMove, scheduleScroll) {
     },
   };
 }
+
 // A short-lived particle system for the night sky. No idle render loop.
 function sparks(canMove) {
   const scene = $("#community");
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
-  scene.append(canvas);
+  scene.querySelector(".rooftop").after(canvas);
   const ctx = canvas.getContext("2d");
   let particles = [], frame = 0, last = 0;
   function clear() {
@@ -269,7 +152,7 @@ function sparks(canMove) {
       last = performance.now();
       frame = requestAnimationFrame(draw);
     }
-    const palette = Math.random() > .5 ? ["#ff9637","#ffd1a5","#ff5429"] : ["#68baff","#d899ff","#fff"];
+    const palette = Math.random() > .5 ? ["#ff9637","#ffd1a5","#ff5429"] : ["#fa3212","#ffa777","#fff5df"];
     particles = particles.slice(-240);
     const speed = clamp(scene.clientWidth*.26,150,360);
     for(let i=0;i<100;i++) {
@@ -286,10 +169,10 @@ function sparks(canMove) {
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return clear();
-      const {width,height} = entry.boundingClientRect;
-      burst(width*.72, height*.24);
+      const {width,height} = scene.getBoundingClientRect();
+      burst(width*.72, height*.2);
       setTimeout(() => {
-        if (entry.target.getBoundingClientRect().top < window.innerHeight) burst(width*.55,height*.3);
+        if (entry.target.getBoundingClientRect().top < window.innerHeight) burst(width*.55,height*.26);
       },350);
     },{threshold:.25}).observe(scene);
   }
@@ -301,10 +184,10 @@ function sparks(canMove) {
 function playground(canMove) {
   const band = $(".playground");
   const field = band.querySelector(".squishies");
-  const word = band.querySelector(".round");
+
   const colors = [
     ["Orange",20,.8,.11], ["Blue",205,1,.32], ["Pink",327,.72,.52],
-    ["Lime",90,.94,.72], ["Violet",263,.76,.90],
+    ["Lime",90,.94,.72], ["Gold",45,.76,.90],
   ];
   const balls = colors.map(([name,hue,size,start], i) => {
     const el = document.createElement("button");
@@ -322,7 +205,7 @@ function playground(canMove) {
     return ball;
   });
   let width, height, gravity, visible = false, frame = 0, last = 0, accumulator = 0;
-  let held = null, entered = false;
+  let held = null;
   function paint(b) {
     const k = b.squash;
     const angle = clamp(b.vx*.055,-25,25);
@@ -339,14 +222,13 @@ function playground(canMove) {
     height = field.clientHeight;
     gravity = height*5.6;
     for(const b of balls) {
-      b.r = Math.min(width*.095,height*.215)*b.size;
+      b.r = Math.max(22,Math.min(width*.095,height*.225)*b.size);
       b.el.style.width = b.r*2+"px";
       b.x = b.start*width;
       b.y = height-b.r;
       b.vx = b.vy = b.squash = 0;
       paint(b);
     }
-    entered = false;
     scroll();
   }
 
@@ -448,15 +330,6 @@ function playground(canMove) {
     const rect=band.getBoundingClientRect();
     visible=rect.bottom>0 && rect.top<window.innerHeight;
     if (!visible) return;
-    const progress = clamp((window.innerHeight-rect.top)/(window.innerHeight+rect.height));
-    word.style.setProperty("--travel", (progress-.5)*-12+"%");
-    if (!entered && progress>.13) {
-      entered=true;
-      for (const b of balls) {
-        b.y=height*.25 + b.index%3*height*.12;
-        b.vx=(b.index%2 ? -1 : 1)*height*.15;
-      }
-    }
     wake();
   }
   reset();

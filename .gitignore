@@ -5,3 +5,4 @@ dist/
 .openai/npm-cache/
 *.log
 .DS_Store
+.taste-skill/

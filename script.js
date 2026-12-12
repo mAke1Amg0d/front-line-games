@@ -1,4 +1,4 @@
-import { mountMotion, animateLayout, flyCard, swapArtwork } from "./motion.js?v=6";
+import { mountMotion, animateLayout, flyCard, swapArtwork } from "./motion.js?v=7";
 
 const $ = selector => document.querySelector(selector);
 const grid = $("[data-games-grid]");
@@ -15,8 +15,6 @@ const header = $("[data-header]");
 const motionButton = $("[data-motion-button]");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const hero = $(".hero");
-const sky = $(".sky");
-const portrait = $("#founder");
 const sections = [hero, games, $("#doctrine"), $("#community")];
 let activeFilter = "All";
 
@@ -24,6 +22,7 @@ function fallback(image) {
   if (image.dataset.fallback) return;
   image.dataset.fallback = "true";
   image.alt = image.alt.replace(" Roblox thumbnail", "") + " — artwork unavailable";
+  image.removeAttribute("srcset");
   image.src = "brand-icon.png";
 }
 for (const card of cards) {
@@ -35,15 +34,17 @@ for (const card of cards) {
 // Enhance the existing links in place, preserving loaded images and tab order.
 function filterCards(skipAnimation = false) {
   const animate = skipAnimation !== true && canMove() && !library.hidden && animateLayout(cards);
-  const query = search.value.trim().toLowerCase();
+  const query = normalize(search.value);
   let matches = 0;
   for (const card of cards) {
-    const name = card.querySelector("h3").textContent.toLowerCase();
+    const name = normalize(card.querySelector("h3").textContent);
     card.hidden = (activeFilter !== "All" && activeFilter !== card.dataset.category) || !name.includes(query);
     if (!card.hidden) matches++;
   }
   if (animate) animate();
   count.textContent = String(matches);
+  $(".clear").hidden = !search.value && activeFilter === "All";
+  $(".surprise").disabled = matches === 0;
   scheduleScroll();
   $("#result-unit").textContent = matches === 0 ? "games found. Try a different title or genre." : matches === 1 ? "game" : "games";
 }
@@ -59,42 +60,34 @@ filters.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (button) selectFilter(button.dataset.filter);
 });
-search.addEventListener("input", filterCards);
-expand.addEventListener("click", () => {
-  const open = library.hidden;
-  const animate = canMove() && animateLayout(cards);
+// Match punctuation-free queries such as "clean the slimes".
+function normalize(value) {
+  return value.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function setLibrary(open) {
   library.hidden = !open;
   expand.setAttribute("aria-expanded", String(open));
-  const label = open ? "Show featured" : "View all games";
-  expand.querySelector("span").textContent = label;
-  expand.setAttribute("aria-label", label);
+  expand.querySelector("span").textContent = open ? "Show featured" : "View all games";
   games.classList.toggle("shelf", !open);
+}
+function clearFilters() {
   search.value = "";
   selectFilter("All", true);
-  grid.scrollLeft = 0;
-  if (animate) animate();
-  updateProgress();
-  if (games.getBoundingClientRect().top < header.offsetHeight) games.scrollIntoView();
+}
+search.addEventListener("input", () => {
+  if (library.hidden) setLibrary(true);
+  filterCards();
 });
-
-function updateProgress() {
-  if (!games.classList.contains("shelf") || !grid.scrollWidth) return;
-  const track = $(".track");
-  track.style.setProperty("--portion", 100 * grid.clientWidth / grid.scrollWidth + "%");
-  track.style.setProperty("--progress", 100 * grid.scrollLeft / grid.clientWidth + "%");
-}
-function step(direction) {
-  const end = grid.scrollWidth - grid.clientWidth;
-  if (end <= 0 || cards.length < 2) return;
-  const stride = cards[1].offsetLeft - cards[0].offsetLeft;
-  const index = Math.round(grid.scrollLeft / stride);
-  const left = direction > 0 && grid.scrollLeft >= end - 2 ? 0
-    : direction < 0 && grid.scrollLeft <= 2 ? end : (index + direction) * stride;
-  grid.scrollTo({ left });
-}
-$(".prev").addEventListener("click", () => step(-1));
-$(".next").addEventListener("click", () => step(1));
-grid.addEventListener("scroll", updateProgress, { passive: true });
+$(".clear").addEventListener("click", () => {
+  clearFilters();
+  search.focus();
+});
+expand.addEventListener("click", () => {
+  setLibrary(library.hidden);
+  if (library.hidden) clearFilters();
+  if (games.getBoundingClientRect().top < 0) games.scrollIntoView();
+});
 
 const dialog = $("dialog");
 let selection;
@@ -126,11 +119,18 @@ function browse(direction) {
 grid.addEventListener("click", event => {
   const button = event.target.closest(".details");
   if (!button) return;
-  origin = button.closest("article");
+  openPreview(button.closest("article"));
+});
+function openPreview(card) {
+  origin = card;
   showGame(origin);
   dialog.showModal();
   dialog.scrollTop = 0;
   if (canMove()) flyCard(dialog, origin);
+}
+$(".surprise").addEventListener("click", () => {
+  const pool = cards.filter(card => !card.hidden);
+  if (pool.length) openPreview(pool[Math.floor(Math.random() * pool.length)]);
 });
 $(".back").addEventListener("click", () => browse(-1));
 $(".forward").addEventListener("click", () => browse(1));
@@ -243,7 +243,7 @@ if (menuButton && mobileMenu) {
 
 header.querySelector(".brand").addEventListener("click", () => closeMenu());
 const canMove = () => !reducedMotion.matches && !document.body.classList.contains("motion-paused");
-const motion = mountMotion(canMove, scheduleScroll);
+const motion = mountMotion(canMove);
 const navLinks = [...header.querySelectorAll("nav a")];
 let scrollScheduled = false;
 let currentSection;
@@ -262,15 +262,7 @@ function updateScrollState() {
     }
   }
 
-  const visible = window.scrollY < hero.offsetHeight;
-  hero.classList.toggle("offstage", !visible);
-  motion?.onScroll(visible, active);
-  if (!canMove()) return;
-  const bounds = portrait.getBoundingClientRect();
-  if (bounds.bottom > 0 && bounds.top < height) {
-    const progress = bounds.bottom / (height + bounds.height);
-    portrait.style.setProperty("--portrait", (progress - .5) * 5 + "%");
-  }
+  motion?.onScroll();
 }
 function scheduleScroll() {
   if (scrollScheduled) return;
@@ -278,15 +270,9 @@ function scheduleScroll() {
   window.requestAnimationFrame(updateScrollState);
 }
 window.addEventListener("scroll", scheduleScroll, { passive:true });
-window.addEventListener("resize", () => { updateProgress(); scheduleScroll(); });
-hero.addEventListener("pointermove", event => {
-  if (canMove() && event.pointerType === "mouse") sky.style.setProperty("--pan", Math.min(16,window.innerWidth * .013) * (.5 - event.clientX / window.innerWidth) + "px");
-});
-hero.addEventListener("pointerleave", () => sky.style.removeProperty("--pan"));
+window.addEventListener("resize", scheduleScroll);
 
 function resetMotion() {
-  sky.removeAttribute("style");
-  portrait.removeAttribute("style");
   motion?.reset();
   scheduleScroll();
 }
@@ -297,26 +283,9 @@ motionButton.addEventListener("click", () => {
   resetMotion();
 });
 reducedMotion.addEventListener("change", resetMotion);
-if ("IntersectionObserver" in window) {
-  const observer = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      entry.target.classList.add("is-visible");
-      observer.unobserve(entry.target);
-    }
-  }, { threshold:0.01 });
-  document.querySelectorAll(".reveal,.games").forEach(item => observer.observe(item));
-}
-const embers = $(".embers");
-for (let i = 0; i < 35; i++) {
-  const spark = document.createElement("i");
-  spark.style.cssText = `left:${Math.random()*100}%;top:${30+Math.random()*65}%;--size:${2+Math.random()*5}px;--time:${5+Math.random()*6}s;--delay:-${Math.random()*12}s`;
-  embers.append(spark);
-}
 $("[data-year]").textContent = String(new Date().getFullYear());
 document.body.classList.add("enhanced");
 games.classList.add("shelf");
-updateProgress();
 scheduleScroll();
 // Original, opt-in ambient loop. No audio downloads or autoplay.
 const sound = $(".sound");
@@ -360,6 +329,7 @@ if (window.AudioContext) {
   function setSound(on) {
     enabled = on;
     sound.setAttribute("aria-pressed", String(on));
+    sound.querySelector("use").setAttribute("href", on ? "#speaker" : "#mute");
     sound.querySelector("b").textContent = on ? "Sound on" : "Sound off";
   }
   sound.addEventListener("click", async () => {

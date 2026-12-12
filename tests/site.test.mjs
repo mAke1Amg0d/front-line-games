@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { parseHTML } from "linkedom";
+import { files } from "../scripts/public-assets.mjs";
 import { games } from "../games.js";
 import { summarizeCatalog, displayOrder, renderGameCards, renderFilters } from "../catalog.mjs";
 
@@ -89,7 +90,8 @@ test("every navigation target exists and every game card links directly to its m
 });
 
 test("scroll effects support reduced motion and visitors can pause animations", () => {
-  assert.match(styles, /animation-timeline:view/);
+  assert.ok(document.querySelector(".hero[data-enter]"));
+  assert.ok(document.querySelector('[data-moment="counter-rolls"]'));
   assert.ok(document.querySelector("[data-motion-button]"));
   assert.match(styles, /motion-paused [^{}]+\{ animation:none !important/);
   assert.match(styles, /prefers-reduced-motion: reduce/);
@@ -103,7 +105,7 @@ test("social metadata is absolute and the founder stays separate from official s
   }
   for (const attribute of ["og:image", "twitter:image"]) {
     const meta = document.querySelector(`meta[property="${attribute}"],meta[name="${attribute}"]`);
-    assert.equal(meta.content, "https://make1amg0d.github.io/front-line-games/og-studio.png");
+    assert.equal(meta.content, "https://make1amg0d.github.io/front-line-games/share.jpg");
   }
   const footer = document.querySelector("footer").innerHTML;
   assert.doesNotMatch(footer, /thisismagzhan|OneManArmySnappy|makesaidadvance/);
@@ -121,7 +123,7 @@ test("social metadata is absolute and the founder stays separate from official s
 });
 
 test("the built site serves every local image, module, and stylesheet without missing assets", async () => {
-  const assets = new Set(["/", "/games.js", "/catalog.mjs", "/script.js", "/motion.js", "/styles.css", "/og-studio.png", "/brand-icon.png", "/favicon.svg", "/assets/fonts/anton.woff2", "/assets/fonts/inter.woff2", ...[...document.querySelectorAll("img[src]")].map(image => `/${image.getAttribute("src").split("?")[0]}`)]);
+  const assets = new Set([...files.map(file => "/" + file), "/", "/games.js", "/catalog.mjs", "/script.js", "/motion.js", "/styles.css", "/og-studio.png", "/brand-icon.png", "/favicon.svg", "/assets/fonts/anton.woff2", "/assets/fonts/inter.woff2", ...[...document.querySelectorAll("img[src]")].map(image => `/${image.getAttribute("src").split("?")[0]}`)]);
   for (const asset of assets) {
     const result = await worker.fetch(new Request(`https://front-line-games.test${asset}`));
     assert.equal(result.status, 200, asset);
@@ -235,6 +237,7 @@ test("players can pause animation and missing artwork falls back once without lo
   const link = image.closest("a").getAttribute("href");
   image.dispatchEvent(new window.Event("error", { bubbles: true }));
   assert.equal(image.src, "brand-icon.png");
+  assert.equal(image.hasAttribute("srcset"), false);
   assert.match(image.alt, /artwork unavailable/);
   image.dispatchEvent(new window.Event("error", { bubbles: true }));
   assert.equal(image.src, "brand-icon.png");
@@ -258,6 +261,10 @@ test('the loopback preview serves the Pages path and excludes repository/private
     });
     const address = `http://127.0.0.1:${port}`;
     assert.equal((await fetch(`${address}/front-line-games/`)).status, 200);
+    for (const file of files) {
+      const asset = await fetch(address + "/front-line-games/" + file, { method: "HEAD" });
+      assert.equal(asset.status, 200, file);
+    }
     const module = await fetch(`${address}/front-line-games/catalog.mjs`);
     assert.equal(module.status, 200);
     assert.match(module.headers.get('content-type'), /^text\/javascript/);
@@ -312,10 +319,72 @@ test("single-result previews keep their Roblox destination and disable cycling",
   assert.equal(dialog.open, false);
 });
 
-test("the midnight illustration is nonblocking and matches the aspect ratio of the sunset", () => {
+test("the midnight illustration is nonblocking and matches the aspect ratio of the daytime scene", () => {
   const [day, night] = document.querySelectorAll(".sky img");
   assert.equal(day.getAttribute("fetchpriority"), "high");
   assert.equal(night.getAttribute("fetchpriority"), "low");
   assert.ok(Math.abs(day.width/day.height - night.width/night.height) < .005);
   assert.equal(document.querySelector(".scene-switch").getAttribute("aria-pressed"), "false");
+});
+
+test("search opens the full library and clear recovers from no matches", async () => {
+  const { document, window } = await startRuntime();
+  const search = document.querySelector("#search");
+  const input = value => {
+    search.value = value;
+    search.dispatchEvent(new window.Event("input"));
+  };
+  input("defend your countryballs td");
+  assert.equal(document.querySelector("#library").hidden, false);
+  assert.equal(document.querySelector(".expand").getAttribute("aria-expanded"), "true");
+  assert.equal(document.querySelector("article:not([hidden])").dataset.gameId, "defend-countryballs");
+  input("нет такой игры");
+  assert.equal(document.querySelector(".surprise").disabled, true);
+  assert.equal(document.querySelector("[data-game-count]").textContent, "0");
+  document.querySelector(".clear").click();
+  assert.equal(document.activeElement, search);
+  assert.equal(search.value, "");
+  assert.equal(document.querySelector(".surprise").disabled, false);
+  assert.equal(document.querySelectorAll("article:not([hidden])").length, games.length);
+});
+
+test("the random pick respects both genre and search", async () => {
+  const { document, window } = await startRuntime();
+  document.querySelector(".expand").click();
+  document.querySelector('[data-filter="Fighting"]').click();
+  const search = document.querySelector("#search");
+  search.value = "squishies";
+  search.dispatchEvent(new window.Event("input"));
+  document.querySelector(".surprise").click();
+  const dialog = document.querySelector("dialog");
+  assert.ok(dialog.open);
+  assert.equal(dialog.querySelector("a").href, games.find(game => game.id === "fight-for-squishies").url);
+  assert.equal(dialog.querySelector(".position").textContent, "1 / 1");
+});
+
+test("day and night are reversible without relying on scroll or animation support", async () => {
+  const { document } = await startRuntime();
+  const button = document.querySelector(".scene-switch");
+  button.click();
+  assert.ok(document.body.classList.contains("night"));
+  assert.equal(button.getAttribute("aria-pressed"), "true");
+  assert.equal(button.querySelector("use").getAttribute("href"), "#sun");
+  button.click();
+  assert.equal(document.body.classList.contains("night"), false);
+  assert.equal(button.getAttribute("aria-pressed"), "false");
+});
+
+test("all responsive image candidates ship with the site and preserve original game artwork", () => {
+  for (const item of document.querySelectorAll("[srcset]")) {
+    for (const candidate of item.getAttribute("srcset").split(",")) {
+      const [src] = candidate.trim().split(/\s+/);
+      assert.ok(files.includes(src), src);
+    }
+  }
+  for (const game of games) {
+    const image = document.querySelector('[data-game-id="' + game.id + '"] img');
+    assert.equal(image.getAttribute("src"), game.image);
+    assert.ok(image.getAttribute("srcset").includes("assets/compact/" + game.id + ".webp 480w"));
+  }
+  assert.equal(document.querySelectorAll(".sky source[media]").length, 2);
 });
